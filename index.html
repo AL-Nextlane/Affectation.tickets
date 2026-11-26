@@ -452,6 +452,7 @@ td.c-long{white-space:normal}
 .picker[hidden]{display:none}
 /* Menus de choix d'une session (Archives) */
 .opt-box{position:relative;display:inline-flex}
+#arTakenSessionBtn{max-width:280px}#arTakenSessionPop{max-width:420px}
 .opt-pop{
   position:absolute;top:calc(100% + 6px);right:0;z-index:30;min-width:100%;width:max-content;max-width:320px;max-height:320px;overflow:auto;
   list-style:none;margin:0;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;
@@ -1150,9 +1151,9 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
           <ul class="opt-pop" id="arSessionPop" role="listbox" aria-label="Session" tabindex="-1" hidden></ul>
         </span>
         <span class="opt-box" id="arTakenSessionBox" hidden>
-          <select id="arTakenSession" aria-label="Session d'import" hidden></select>
+          <select id="arTakenSession" aria-label="Semaine" hidden></select>
           <button type="button" class="filter-btn" id="arTakenSessionBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="arTakenSessionPop"></button>
-          <ul class="opt-pop" id="arTakenSessionPop" role="listbox" aria-label="Session d'import" tabindex="-1" hidden></ul>
+          <ul class="opt-pop" id="arTakenSessionPop" role="listbox" aria-label="Semaine" tabindex="-1" hidden></ul>
         </span>
         <select id="arPerson" aria-label="Personne" hidden></select>
         <button type="button" class="filter-btn" id="arPersonBtn" aria-haspopup="listbox" aria-expanded="false">Toutes les personnes</button>
@@ -1786,7 +1787,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
   var UNDO_LABELS = {
     session: ['Annuler la validation', 'cette validation de session', 'Validation annulée : les tickets, affectés ou non, sont revenus dans la session en cours.'],
     'delete-session': ['Annuler la suppression', 'cette suppression de session', 'Suppression annulée : la session est de nouveau dans les archives.'],
-    'delete-taken': ['Annuler la suppression', 'cette suppression d\'import de tickets pris', 'Suppression annulée : les tickets pris sont de nouveau dans les archives.']
+    'delete-taken': ['Annuler la suppression', 'cette suppression de tickets pris', 'Suppression annulée : les tickets pris sont de nouveau dans les archives.']
   };
   function renderUndo(){
     var u = loadUndo();
@@ -3169,11 +3170,11 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
   $('settingsOverlay').addEventListener('click', function(e){ if (e.target === this) setSettingsOpen(false); });
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !$('settingsOverlay').hidden) setSettingsOpen(false); });
 
-  // Imports de tickets pris, regroupés comme dans les archives (même date d'import à la minute près)
+  // Tickets pris regroupés par semaine de prise en charge, comme dans les archives
   function takenImports(){
     var groups = {};
     state.taken.forEach(function(t){
-      var k = takenSession(t), g = groups[k] = groups[k] || { key: k, at: t.importedAt, n: 0, people: {} };
+      var k = takenWeek(t), g = groups[k] = groups[k] || { key: k, at: k ? weekEnd(k) : '', n: 0, people: {} };
       g.n++; g.people[t.person] = (g.people[t.person] || 0) + 1;
     });
     return groups;
@@ -3195,7 +3196,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
     $('sessionList').innerHTML = items.length ? items.map(function(it){
       if (it.kind === 'taken'){
         var g = it.g, tw = whoSummary(g.people);
-        return '<li class="session-item"><div><span class="ses-kind taken">Tickets pris</span><strong>' + (g.at ? fmtDateTime(g.at) : 'Date inconnue') + '</strong>' +
+        return '<li class="session-item"><div><span class="ses-kind taken">Tickets pris</span><strong>' + weekLabel(g.key) + '</strong>' +
           '<span>' + plural(g.n, 'ticket', 'tickets') + (tw ? ' · ' + tw : '') + '</span></div>' +
           '<span class="session-actions">' + (isAdmin() ? '<button class="btn danger" type="button" data-taken-import="' + esc(g.key) + '">Supprimer</button>' : '') + '</span></li>';
       }
@@ -3229,19 +3230,19 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
   });
   function deleteTakenImport(key){
     var g = takenImports()[key]; if (!g) return;
-    var label = g.at ? fmtDateTime(g.at) : 'date inconnue';
+    var label = weekLabel(key).replace(/^S/, 's');
     askConfirm({
-      title: 'Supprimer cet import de tickets pris ?',
-      html: modalItem('Tickets pris importés le ' + label, plural(g.n, 'ticket pris', 'tickets pris')) +
+      title: 'Supprimer les tickets pris de cette semaine ?',
+      html: modalItem('Tickets pris ' + label, plural(g.n, 'ticket pris', 'tickets pris')) +
         '<p class="modal-note">Ces tickets sont retirés des archives des tickets pris et ne sont plus comptabilisés dans les statistiques. ' +
-        'Un ticket mis à jour par un import plus récent reste rattaché à son premier import. Vous pourrez annuler juste après depuis l\'onglet Tickets.</p>',
-      confirmLabel: 'Supprimer l\'import', tone: 'danger'
+        'Vous pourrez annuler juste après depuis l\'onglet Tickets.</p>',
+      confirmLabel: 'Supprimer la semaine', tone: 'danger'
     }).then(function(ok){
       if (!ok) return;
-      state.taken = state.taken.filter(function(t){ return takenSession(t) !== key; });
+      state.taken = state.taken.filter(function(t){ return takenWeek(t) !== key; });
       var inv = save();
-      audit('import_pris_supprime', { at: g.at, tickets: g.n });
-      saveUndo(inv, 'delete-taken', 'Import de tickets pris du ' + label + ' supprimé le {date} : <strong>' + plural(g.n, 'ticket retiré', 'tickets retirés') + '</strong>.');
+      audit('pris_semaine_supprimee', { semaine: key, tickets: g.n });
+      saveUndo(inv, 'delete-taken', 'Tickets pris ' + label + ' supprimés le {date} : <strong>' + plural(g.n, 'ticket retiré', 'tickets retirés') + '</strong>.');
       renderAll();
     });
   }
@@ -3361,34 +3362,42 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
   });
   try { if (localStorage.getItem('affectation-archive-view') === 'taken') setArchiveView('taken'); } catch(e){}
 
-  // Tickets pris importés, regroupés par import (« session ») : le plus récent en premier.
-  // Un import n'a pas d'identifiant en base : ses lignes partagent la même date d'enregistrement, à la minute près.
-  function takenSession(t){ return (t.importedAt || '').slice(0, 16); }
+  // Tickets pris regroupés par semaine de prise en charge (lundi au dimanche) : une « session » = une semaine.
+  // Clé : date du lundi (aaaa-mm-jj), vide si la date de prise en charge est inconnue.
+  function takenWeek(t){
+    var d = parseDate(t.takenOn); if (!d) return '';
+    return isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7));
+  }
+  function currentWeek(){ return takenWeek({ takenOn: isoDay(new Date()) }); }
+  function weekEnd(k){ var d = parseDate(k); return isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 6)) + 'T23:59'; }
+  function weekLabel(k){
+    if (!k) return 'Date inconnue';
+    var a = parseDate(k), b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 6);
+    return 'Semaine du ' + a.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ' au ' + b.toLocaleDateString('fr-FR') +
+      (k === currentWeek() ? ' (en cours)' : '');
+  }
   function renderArchiveTaken(){
-    var groups = {};
-    state.taken.forEach(function(t){
-      var k = takenSession(t), g = groups[k] = groups[k] || { at: t.importedAt, n: 0 };
-      g.n++;
-    });
+    var groups = {}, now = currentWeek();
+    groups[now] = { n: 0 }; // la semaine en cours est toujours proposée, même vide
+    state.taken.forEach(function(t){ var k = takenWeek(t); (groups[k] = groups[k] || { n: 0 }).n++; });
     var sel = $('arTakenSession'), cur = sel.value, keys = Object.keys(groups).sort().reverse();
-    var latest = keys.filter(Boolean)[0] || '';
-    sel.innerHTML = '<option value="">Toutes les sessions</option>' + keys.map(function(k){
-      return '<option value="' + esc(k) + '">' + (k ? fmtDateTime(groups[k].at) : 'Date inconnue') + ' · ' + plural(groups[k].n, 'ticket', 'tickets') + '</option>';
+    sel.innerHTML = '<option value="">Toutes les semaines</option>' + keys.map(function(k){
+      return '<option value="' + esc(k) + '">' + weekLabel(k).replace('Semaine du', 'Du') + ' · ' + plural(groups[k].n, 'ticket', 'tickets') + '</option>';
     }).join('');
-    if (arAuto.arTakenSession) cur = latest; // dernier import par défaut
-    sel.value = cur; if (sel.value !== cur) sel.value = latest;
+    if (arAuto.arTakenSession) cur = now; // semaine en cours par défaut
+    sel.value = cur; if (sel.value !== cur) sel.value = now;
     syncOptButton('arTakenSession');
     var q = $('arSearch').value.trim().toLowerCase(), who = $('arPerson').value, ses = sel.value;
     var rows = state.taken.filter(function(t){
-      if (ses && !q && takenSession(t) !== ses) return false; // une recherche porte sur toutes les sessions
+      if (ses && !q && takenWeek(t) !== ses) return false; // une recherche porte sur toutes les semaines
       if (who && t.person !== who) return false;
       if (q && [t.id, t.person, t.label, t.pole, t.org, t.requester].join(' ').toLowerCase().indexOf(q) < 0) return false;
       return true;
     }).sort(function(a, b){
-      return (b.importedAt || '').localeCompare(a.importedAt || '') || (b.takenOn || '').localeCompare(a.takenOn || '') || a.id.localeCompare(b.id, 'fr', { numeric: true });
+      return (b.takenOn || '').localeCompare(a.takenOn || '') || (b.importedAt || '').localeCompare(a.importedAt || '') || a.id.localeCompare(b.id, 'fr', { numeric: true });
     });
     $('arTakenCount').textContent = rows.length === state.taken.length ? nf.format(rows.length) : nf.format(rows.length) + ' / ' + nf.format(state.taken.length);
-    $('arTakenTable').tHead.innerHTML = '<tr><th>Identifiant</th><th title="Avant le 01/07/2026 : date de création du ticket">Date de prise en charge</th><th>Pôle</th><th>Sujet</th><th>Organisation</th><th>Demandeur</th><th>Consultant</th><th>Session</th></tr>';
+    $('arTakenTable').tHead.innerHTML = '<tr><th>Identifiant</th><th title="Avant le 01/07/2026 : date de création du ticket">Date de prise en charge</th><th>Pôle</th><th>Sujet</th><th>Organisation</th><th>Demandeur</th><th>Consultant</th><th>Importé le</th></tr>';
     $('arTakenTable').tBodies[0].innerHTML = rows.length ? rows.map(function(t){
       return '<tr><td class="c-id">' + esc(t.id) + '</td>' +
         '<td class="c-date">' + fmtDay(t.takenOn) + '</td>' +
@@ -3399,9 +3408,9 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
         whoHTML(t.person, ' self') +
         '<td class="c-date">' + (t.importedAt ? fmtDateTime(t.importedAt) : '—') + '</td></tr>';
     }).join('') : '<tr><td colspan="8" class="empty" style="padding:20px;white-space:normal">' +
-      (state.taken.length ? 'Aucun ticket pris ne correspond aux filtres.' : 'Aucun ticket pris pour l\'instant. Importez-les avec le bouton « Importer des tickets pris ».') + '</td></tr>';
+      (state.taken.length ? (ses && !q && !who ? 'Aucun ticket pris cette semaine-là.' : 'Aucun ticket pris ne correspond aux filtres.') : 'Aucun ticket pris pour l\'instant. Importez-les avec le bouton « Importer des tickets pris ».') + '</td></tr>';
   }
-  // Un choix fait par la personne (y compris « Toutes les sessions ») est gardé jusqu'au rechargement de la page
+  // Un choix fait par la personne (y compris « Toutes les sessions » ou « Toutes les semaines ») est gardé jusqu'au rechargement de la page
   ['arSession', 'arTakenSession'].forEach(function(id){ $(id).addEventListener('change', function(){ arAuto[id] = false; }); });
   $('arTakenSession').addEventListener('change', renderArchiveTaken);
   ['arSearch', 'arSession'].forEach(function(id){
