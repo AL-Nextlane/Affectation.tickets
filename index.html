@@ -985,7 +985,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
 <div class="wrap">
   <header>
     <p class="eyebrow">Suivi des tickets</p>
-    <h1>Affectation des tickets <span class="version-tag" title="Version du site">v1.4.1</span><span class="beta-badge" id="betaBadge" hidden title="Version de test ouverte depuis ce poste (localhost) : elle travaille sur la vraie base">BETA · version locale</span></h1>
+    <h1>Affectation des tickets <span class="version-tag" title="Version du site">v1.4.2</span><span class="beta-badge" id="betaBadge" hidden title="Version de test ouverte depuis ce poste (localhost) : elle travaille sur la vraie base">BETA · version locale</span></h1>
     <hr class="header-rule">
   </header>
 
@@ -2986,7 +2986,16 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
   }
   async function zendeskAssign(plan, done){
     var msg = $('tableMsg');
-    if (!plan || plan.error || !plan.send.length) return;
+    if (!plan) return;
+    // Rien n'est envoyé : on dit pourquoi (sinon seule la fenêtre de confirmation l'indiquait)
+    if (plan.error || !plan.send.length){
+      var why = plan.error ? 'vérification Zendesk impossible : ' + esc(plan.error)
+        : plan.skip.map(function(s){ return esc(s.ticket) + ' (' + esc(s.agent) + ' : ' + esc(s.raison) + ')'; }).join(', ') || 'aucun ticket à envoyer';
+      audit('zendesk_affecte', { affectes: 0, erreurs: plan.error ? 0 : plan.skip.filter(function(s){ return !s.same; }).length, erreur: plan.error || 'aucun ticket envoyé' });
+      msg.innerHTML = (plan.error || plan.skip.some(function(s){ return !s.same; }) ? '<span class="err-text">' : '<span>') +
+        'Zendesk : aucun ticket affecté, ' + why + '.</span>';
+      return;
+    }
     msg.innerHTML = 'Affectation dans Zendesk en cours (' + plural(plan.send.length, 'ticket', 'tickets') + ')…';
     try {
       var data = await zendeskCall('zendesk-affecter', { affectations: plan.send.map(function(p){
