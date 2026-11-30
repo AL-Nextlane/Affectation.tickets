@@ -368,6 +368,7 @@ body.col-resizing,body.col-resizing *{cursor:col-resize!important;user-select:no
 #arTakenTable tbody tr:hover td,#arTakenTable tbody tr:nth-child(even):hover td{background:var(--gold-soft)}
 .who.self{background:var(--gold-soft);color:var(--text)}
 td.c-id{font-weight:600;color:var(--text);white-space:nowrap}
+.zd-link{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.zd-link:hover{color:var(--accent);text-decoration-color:currentColor}
 td.c-date{color:var(--muted);white-space:nowrap}
 td.c-long{white-space:normal}
 .clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -985,7 +986,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
 <div class="wrap">
   <header>
     <p class="eyebrow">Suivi des tickets</p>
-    <h1>Affectation des tickets <span class="version-tag" title="Version du site">v1.4.2</span><span class="beta-badge" id="betaBadge" hidden title="Version de test ouverte depuis ce poste (localhost) : elle travaille sur la vraie base">BETA · version locale</span></h1>
+    <h1>Affectation des tickets <span class="version-tag" title="Version du site">v1.4.3</span><span class="beta-badge" id="betaBadge" hidden title="Version de test ouverte depuis ce poste (localhost) : elle travaille sur la vraie base">BETA · version locale</span></h1>
     <hr class="header-rule">
   </header>
 
@@ -2178,10 +2179,16 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
   // Pôle d'un ticket → couleur du pôle consultant correspondant
   var TICKET_POLE_COLORS = { 'atelier': 'apv', 'magasin': 'apv', 'comptabilite': 'compta', 'vente vn-vo': 'vnvo', 'divers': 'tech' };
   function ticketPoleColor(v){ var k = TICKET_POLE_COLORS[norm(v)]; return k ? 'var(--pole-' + k + ')' : ''; }
+  // Identifiant de ticket Zendesk (numéro seul) → lien vers le ticket, ouvert dans un nouvel onglet
+  var ZENDESK_TICKET_URL = 'https://datafirst.zendesk.com/agent/tickets/';
+  function ticketLink(v, txt){
+    var id = String(v || '').trim();
+    return /^\d+$/.test(id) ? '<a class="zd-link" href="' + ZENDESK_TICKET_URL + id + '" target="_blank" rel="noopener" title="Ouvrir le ticket ' + id + ' dans Zendesk">' + txt + '</a>' : txt;
+  }
   function cellHTML(v, i, kind){
     var txt = esc(cellText(v, i));
     switch (kind){
-      case 'id': return '<td class="c-id">' + txt + '</td>';
+      case 'id': return '<td class="c-id">' + ticketLink(v, txt) + '</td>';
       case 'date': return '<td class="c-date">' + txt + '</td>';
       case 'narrow': return '<td' + narrowAttrs(v, i) + '>' + txt + '</td>';
       case 'tag':
@@ -3408,7 +3415,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
     $('arTakenCount').textContent = rows.length === state.taken.length ? nf.format(rows.length) : nf.format(rows.length) + ' / ' + nf.format(state.taken.length);
     $('arTakenTable').tHead.innerHTML = '<tr><th>Identifiant</th><th title="Avant le 01/07/2026 : date de création du ticket">Date de prise en charge</th><th>Pôle</th><th>Sujet</th><th>Organisation</th><th>Demandeur</th><th>Consultant</th><th>Importé le</th></tr>';
     $('arTakenTable').tBodies[0].innerHTML = rows.length ? rows.map(function(t){
-      return '<tr><td class="c-id">' + esc(t.id) + '</td>' +
+      return '<tr><td class="c-id">' + ticketLink(t.id, esc(t.id)) + '</td>' +
         '<td class="c-date">' + fmtDay(t.takenOn) + '</td>' +
         '<td class="narrow" style="max-width:80px" title="' + esc(t.pole) + '">' + esc(t.pole) + '</td>' +
         '<td class="c-long"><div class="clamp" title="' + esc(t.label) + '">' + esc(t.label) + '</div></td>' +
