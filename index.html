@@ -986,7 +986,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
 <div class="wrap">
   <header>
     <p class="eyebrow">Suivi des tickets</p>
-    <h1>Affectation des tickets <span class="version-tag" title="Version du site">v1.4.3</span><span class="beta-badge" id="betaBadge" hidden title="Version de test ouverte depuis ce poste (localhost) : elle travaille sur la vraie base">BETA · version locale</span></h1>
+    <h1>Affectation des tickets <span class="version-tag" title="Version du site">v1.4.4</span><span class="beta-badge" id="betaBadge" hidden title="Version de test ouverte depuis ce poste (localhost) : elle travaille sur la vraie base">BETA · version locale</span></h1>
     <hr class="header-rule">
   </header>
 
@@ -1666,7 +1666,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
   }
 
   /* ---------- Bêta : récupération des tickets challenge depuis Zendesk ---------- */
-  // La fonction Supabase « zendesk-challenge » renvoie les tickets ; on les range dans l'ordre du modèle de colonnes
+  // La fonction Supabase « zendesk-verif » (action « challenge ») renvoie les tickets ; on les range dans l'ordre du modèle de colonnes
   // et on les ajoute directement à la session en cours.
   var ZENDESK = true; // v1.4 : fonctions Zendesk actives pour tous (le mode ?beta=1 n'existe plus)
   // Badge « BETA » : page ouverte depuis ce poste (serveur local ou fichier), jamais sur le site en ligne
@@ -1689,7 +1689,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
     var btn = this, label = btn.innerHTML, msg = $('tableMsg');
     btn.disabled = true; btn.textContent = 'Recherche dans Zendesk…';
     try {
-      var res = await db.functions.invoke('zendesk-challenge', { body: {} });
+      var res = await db.functions.invoke('zendesk-verif', { body: { action: 'challenge' } });
       var data = res.data || {};
       if (res.error && !data.erreur){ // le corps de la réponse d'erreur porte le message de Zendesk
         try { data = await res.error.context.json(); } catch (e){ data = { erreur: res.error.message }; }
@@ -3626,7 +3626,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
     return { key: 'o:' + k, name: raw, grouped: false };
   }
 
-  // Recherche dans Zendesk du groupe des organisations encore inconnues (fonction zendesk-orgs, lecture seule).
+  // Recherche dans Zendesk du groupe des organisations encore inconnues (fonction zendesk-verif, action « orgs », lecture seule).
   // Les réponses sont gardées dans org_groups : une organisation n'est recherchée qu'une fois (même introuvable).
   var grpSync = { busy: false, done: 0, todo: 0, error: '', last: '' };
   // all : revérifie aussi les organisations déjà connues (groupe ajouté ou changé dans Zendesk depuis)
@@ -3639,7 +3639,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
     try {
       for (var i = 0; i < todo.length; i += 40){
         var part = todo.slice(i, i + 40);
-        var data = await zendeskCall('zendesk-orgs', { noms: part.map(function(k){ return orgs[k].name; }) });
+        var data = await zendeskCall('zendesk-verif', { action: 'orgs', noms: part.map(function(k){ return orgs[k].name; }) });
         var byName = {}, now = new Date().toISOString();
         (data.organisations || []).forEach(function(o){ byName[norm(o.nom)] = o; });
         var rows = part.map(function(k){
@@ -4258,7 +4258,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
   }
   $('takenToggle').addEventListener('click', function(){ setTakenOpen($('takenPanel').hidden); });
   /* ---------- Bêta : tickets pris récupérés automatiquement depuis Zendesk ---------- */
-  // À l'ouverture de la page, la fonction Supabase « zendesk-pris » renvoie les tickets pris depuis le dernier import
+  // À l'ouverture de la page, la fonction Supabase « zendesk-verif » (action « pris ») renvoie les tickets pris depuis le dernier import
   // (conditions de la vue Zendesk). Seuls les nouveaux tickets sont enregistrés : consultant reconnu,
   // ticket déjà affecté par l'équipe non compté deux fois, ticket déjà importé (Excel ou Zendesk) laissé tel quel.
   var TAKEN_SYNC_KEY = 'zendeskTakenSync', TAKEN_SYNC_EVERY = 10 * 60 * 1000; // pas plus d'une fois toutes les 10 minutes par poste
@@ -4303,7 +4303,7 @@ input[type=month]:hover::-webkit-calendar-picker-indicator,input[type=date]:hove
     var depuis = lastImport ? new Date(new Date(lastImport).getTime() - 864e5).toISOString() : '';
     var res, data;
     try {
-      res = await db.functions.invoke('zendesk-pris', { body: depuis ? { depuis: depuis } : {} });
+      res = await db.functions.invoke('zendesk-verif', { body: depuis ? { action: 'pris', depuis: depuis } : { action: 'pris' } });
       data = res.data || {};
       if (res.error && !data.erreur){
         try { data = await res.error.context.json(); } catch (e){ data = { erreur: res.error.message }; }
