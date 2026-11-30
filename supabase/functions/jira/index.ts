@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
     const jours = Math.floor(Number(body.jours) || 0);
     if (jours > 0) cond.push("created >= -" + Math.min(jours, 3650) + "d");
     const jql = cond.join(" AND ") + " ORDER BY created DESC";
-    const fields = ["summary", "status", "priority", "created", "updated", "assignee", "customfield_10136", "customfield_10263", "fixVersions"];
+    const fields = ["summary", "status", "priority", "created", "updated", "assignee", "customfield_10136", "customfield_10263", "fixVersions", "versions"];
 
     const issues: any[] = [];
     let next: string | undefined;
@@ -142,6 +142,7 @@ Deno.serve(async (req) => {
         produit: lisible(f.customfield_10136),
         client: lisible(f.customfield_10263),
         version_corrective: lisible(f.fixVersions),
+        version_affectee: lisible(f.versions), // champ « Version(s) affectée(s) » de Jira
         lien: "https://" + domain + "/browse/" + i.key,
       };
     });
